@@ -1,0 +1,311 @@
+{
+  "name": "gmail relpy/star",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "subject:(URGENT OR urgent OR money OR work OR school OR test)"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c6e2be3f-be87-4ada-88a7-bdd4333f03c2",
+      "name": "Gmail Trigger",
+      "alwaysOutputData": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "************",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "d8695ea4-4e7b-40c5-881f-a273afe4b0ed",
+      "name": "Get a message",
+      "webhookId": "4c3eafa1-4ac2-4ff5-8d6e-a0a633116e0a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "**********",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=YOUR_API_KEY_HERE",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n{\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": `You are a professional assistant. Write 5 to 10 lines, professional reply to this email. Do not include a subject line.\n          \nFrom: ${$node[\"Get a message\"].json[\"from\"]}\nSubject: ${$node[\"Get a message\"].json[\"subject\"]}\nBody: ${$node[\"Get a message\"].json[\"text\"]}`\n        }\n      ]\n    }\n  ]\n}\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        832,
+        -192
+      ],
+      "id": "64611088-0f59-4176-a8e1-b759535df381",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Re: {{ $node[\"Get a message\"].json[\"subject\"] }}",
+        "message": "={{ $node[\"HTTP Request\"].json[\"candidates\"][0][\"content\"][\"parts\"][0][\"text\"] }}",
+        "options": {
+          "threadId": "={{ $node[\"Gmail Trigger\"].json[\"threadId\"] }}",
+          "sendTo": "={{ $('Get a message').item.json.from.value[0].address }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1056,
+        -224
+      ],
+      "id": "0ade4c0d-1ee5-49b1-ab0b-cd0e40100dee",
+      "name": "Create a draft",
+      "webhookId": "28cbe8f5-9428-4fd9-8b5b-a79b9e778458",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "************",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=YOUR_API_KEY_HERE",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n{\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": `Analyze this email and categorize it into ONE of these three words:\n\n1. \"REPLY\" - If it's a personal question or work request that needs me to write back.\n2. \"STAR\" - If it's important information I need to see but don't need to reply to (e.g., Bank alerts, School updates, Money/Refunds, Purchase receipts).\n3. \"IGNORE\" - If it's a newsletter, promotional ad, or junk.\n\nRespond with ONLY one word: REPLY, STAR, or IGNORE.\n\nSubject: ${$node[\"Get a message\"].json[\"subject\"]}\nBody: ${$node[\"Get a message\"].json[\"text\"]}`\n        }\n      ]\n    }\n  ]\n}\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "abf35aa8-4583-4a83-8720-0a8965b13e73",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json[\"candidates\"][0][\"content\"][\"parts\"][0][\"text\"] }}",
+                    "rightValue": "REPLY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    },
+                    "id": "9eb30b6d-20c7-41f7-8636-6d21b3a77864"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REPLY"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "f76ed060-7da7-47f3-8f39-a226ea5a6ee3",
+                    "leftValue": "={{ $json[\"candidates\"][0][\"content\"][\"parts\"][0][\"text\"] }}",
+                    "rightValue": "STAR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "STAR"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "9839a340-981c-444c-b69a-cc015a12bb78",
+                    "leftValue": "={{ $json[\"candidates\"][0][\"content\"][\"parts\"][0][\"text\"] }}",
+                    "rightValue": "IGNORE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "IGNORE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        624,
+        0
+      ],
+      "id": "22b03b61-0bfd-4b62-bc51-6cfcf0034b8f",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $node[\"Gmail Trigger\"].json[\"id\"] }}",
+        "labelIds": [
+          "STARRED"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        976,
+        16
+      ],
+      "id": "81dd9e81-6791-40f8-915f-d2870d36695c",
+      "name": "Add label to message",
+      "webhookId": "7bb3a192-ed82-482a-982f-8672d304db78",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "*************",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add label to message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "785c9a35-5111-4ee1-9616-2c15847f4152",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "52092e50a2e3901ab5ae17a1edf4822e9970bb50885be4306de072e67c17af04"
+  },
+  "id": "QlBt5g0ePDOSXADOSqzyc",
+  "tags": []
+}
