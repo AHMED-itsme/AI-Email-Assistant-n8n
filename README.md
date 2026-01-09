@@ -14,4 +14,4 @@ An automated email management system that uses LLMs to classify incoming emails 
 - **Gmail API** (Integration via Google Cloud Console)
 
 ## 📸 Workflow Preview
-[Insert a screenshot of your n8n workflow here]
+<img width="1671" height="655" alt="image" src="https://github.com/user-attachments/assets/b6438dfe-5039-4a66-86e5-c465de6fa50a" />
